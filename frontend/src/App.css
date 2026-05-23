@@ -57,18 +57,18 @@
 }
 
 .topbar {
-  .sticky-header {
-  position: sticky;
-  top: 0;
-  z-index: 1000;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 2px 10px rgba(0,0,0,0.08);
-}
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 18px 32px;
   color: #b06a36;
+}
+ .sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.08);
 }
 /* keep topbar above the sidebar so hamburger remains clickable */
 .topbar { position: relative; z-index: 300; }
