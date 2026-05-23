@@ -57,6 +57,13 @@
 }
 
 .topbar {
+  .sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+}
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -99,11 +106,16 @@
   align-items: center;
 }
 .icon-btn {
+  transition: all 0.25s ease;
   background: transparent;
   border: none;
   color: #b06a36;
   cursor: pointer;
   padding: 6px;
+}
+.icon-btn:hover {
+  transform: scale(1.08);
+  background: rgba(0,0,0,0.05);
 }
 .icon-btn:hover { opacity: 0.85; }
 
