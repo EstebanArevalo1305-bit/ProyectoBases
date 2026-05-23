@@ -2,7 +2,7 @@ import React from "react";
 
 export default function Header({ onToggleSidebar, onToggleUser, onToggleSearch, onToggleCart, onGoHome }) {
   return (
-    <header className="topbar">
+    <header className="topbar sticky-header">
       <div className="topbar-left">
         <button className="icon-btn hamburger" aria-label="menu" onClick={onToggleSidebar}>
           <svg width="20" height="14" viewBox="0 0 20 14" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="20" height="2" rx="1" fill="currentColor"/><rect y="6" width="20" height="2" rx="1" fill="currentColor"/><rect y="12" width="20" height="2" rx="1" fill="currentColor"/></svg>
