@@ -105,6 +105,15 @@
   gap: 14px;
   align-items: center;
 }
+.brand-name {
+  letter-spacing: 1px;
+  font-weight: 700;
+  transition: 0.3s ease;
+}
+
+.brand-name:hover {
+  opacity: 0.8;
+}
 .icon-btn {
   transition: all 0.25s ease;
   background: transparent;
