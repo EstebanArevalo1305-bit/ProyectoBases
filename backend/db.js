@@ -1,11 +1,17 @@
-const sqlite3 = require('sqlite3').verbose();
-const { open } = require('sqlite');
+require('dotenv').config();
+const { Pool } = require('pg');
 
-async function openDb() {
-    return open({
-        filename: './database.db',
-        driver: sqlite3.Database
-    });
-}
+const pool = new Pool({
+    host: process.env.PGHOST || 'localhost',
+    port: Number(process.env.PGPORT) || 5432,
+    user: process.env.PGUSER || 'postgres',
+    password: process.env.PGPASSWORD || 'postgres',
+    database: process.env.PGDATABASE || 'tienda',
+    max: 10,
+    idleTimeoutMillis: 30000,
+});
+pool.on('error', (err) => {
+    console.error('Error inesperado en cliente PG:', err);
+});
 
-module.exports = openDb();
+module.exports = pool;
