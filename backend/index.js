@@ -1,223 +1,509 @@
+require('dotenv').config();
 const express = require('express');
-const dbPromise = require('./db');
-const ordenar = require('./algorithms/sort');
-const buscar = require('./algorithms/search');
+const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { authenticateToken, adminOnly, JWT_SECRET } = require('./auth');
+const pool = require('./db');
+const { authenticateToken, JWT_SECRET } = require('./auth');
 
-const cors = require('cors');
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-app.get('/productos', async (req, res) => {
-        console.log("➡️ Entró a /productos");
+// =====================================================
+// AUTH
+// =====================================================
+app.post('/auth/registro', async (req, res) => {
+  try {
+    const { nombre, apellido, correo, contrasena, telefono, direccion } = req.body;
+    if (!nombre || !apellido || !correo || !contrasena || !telefono || !direccion) {
+      return res.status(400).json({ error: 'Todos los campos son obligatorios' });
+    }
+    if (contrasena.length < 4) {
+      return res.status(400).json({ error: 'Contraseña muy corta (mínimo 4 caracteres)' });
+    }
 
-        try {
-                const db = await dbPromise;
-                console.log("➡️ Conexión DB OK");
+    const { rows: rolRows } = await pool.query(
+      "SELECT id_rol FROM rol WHERE nombre = 'Vendedor'"
+    );
+    const idRol = rolRows[0]?.id_rol;
+    if (!idRol) return res.status(500).json({ error: "Rol 'Vendedor' no existe en BD" });
 
-                const productos = await db.all("SELECT * FROM products");
-                console.log("➡️ SELECT OK:", productos.length);
-
-                const orden = req.query.orden;
-                const ordenados = ordenar(productos, orden);
-
-                res.json(ordenados);
-        } catch (err) {
-                console.error("❌ ERROR en /productos:", err);
-                res.status(500).send("Error en la ruta /productos");
-        }
+    const hash = await bcrypt.hash(contrasena, 10);
+    const { rows } = await pool.query(
+      `INSERT INTO usuario (id_rol, nombre, apellido, correo, contrasena, telefono, direccion)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id_usuario`,
+      [idRol, nombre, apellido, correo, hash, telefono, direccion]
+    );
+    const id = rows[0].id_usuario;
+    const token = jwt.sign({ id, correo, role: 'Vendedor' }, JWT_SECRET, { expiresIn: '12h' });
+    res.json({ token, usuario: { id, nombre, apellido, correo, role: 'Vendedor' } });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(400).json({ error: 'El correo ya está registrado' });
+    }
+    console.error(err);
+    res.status(500).json({ error: 'Error interno' });
+  }
 });
 
-
-app.get('/productos/buscar', async (req, res) => {
-        const db = await dbPromise;
-        const nombre = req.query.nombre;
-        const productos = await db.all("SELECT * FROM products");
-        const resultado = buscar(productos, nombre);
-        res.json(resultado);
-});
-
-// Endpoint para obtener un producto por ID
-app.get('/productos/:id', async (req, res) => {
-        try {
-                const db = await dbPromise;
-                const { id } = req.params;
-                const producto = await db.get("SELECT * FROM products WHERE id = ?", [id]);
-                
-                if (!producto) {
-                        return res.status(404).json({ error: "Producto no encontrado" });
-                }
-                
-                res.json(producto);
-        } catch (err) {
-                console.error("Error obteniendo producto:", err);
-                res.status(500).json({ error: "Error del servidor" });
-        }
-});
-
-// Endpoint para recomendaciones basadas en grafo
-app.get('/productos/:id/recomendaciones', async (req, res) => {
-        try {
-                const db = await dbPromise;
-                const { id } = req.params;
-                const cantidad = parseInt(req.query.cantidad) || 4;
-                
-                // Obtener todos los productos
-                const productos = await db.all("SELECT * FROM products");
-                
-                // Construir grafo de similitud
-                const { ConstructorGrafo, Recomendador } = require('./algorithms/graphs');
-                const grafo = ConstructorGrafo.construirGrafoPorSimilitud(productos);
-                const recomendador = new Recomendador(grafo);
-                
-                // Obtener recomendaciones con variación aleatoria
-                const recomendaciones = recomendador.obtenerRecomendacionesVariadas(parseInt(id), cantidad);
-                
-                res.json(recomendaciones);
-        } catch (err) {
-                console.error("Error obteniendo recomendaciones:", err);
-                res.status(500).json({ error: "Error del servidor" });
-        }
-});
-
-// auth: login
 app.post('/auth/login', async (req, res) => {
-    try {
-        const { username, password } = req.body;
-        if (!username || !password) return res.status(400).json({ error: 'username y password requeridos' });
-        const db = await dbPromise;
-        const user = await db.get('SELECT * FROM users WHERE username = ?', [username]);
-        if (!user) return res.status(401).json({ error: 'Credenciales inválidas' });
-        const valid = await bcrypt.compare(password, user.password_hash);
-        if (!valid) return res.status(401).json({ error: 'Credenciales inválidas' });
-        const token = jwt.sign({ id: user.id, username: user.username, role: user.role }, JWT_SECRET, { expiresIn: '12h' });
-        res.json({ token, user: { id: user.id, username: user.username, role: user.role } });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Error interno' });
+  try {
+    const { correo, contrasena } = req.body;
+    if (!correo || !contrasena) {
+      return res.status(400).json({ error: 'correo y contrasena requeridos' });
     }
+    const { rows } = await pool.query(
+      `SELECT u.id_usuario, u.nombre, u.apellido, u.correo, u.contrasena, r.nombre AS rol
+       FROM usuario u
+       LEFT JOIN rol r ON r.id_rol = u.id_rol
+       WHERE u.correo = $1`,
+      [correo]
+    );
+    const u = rows[0];
+    if (!u) return res.status(401).json({ error: 'Credenciales inválidas' });
+
+    const ok = await bcrypt.compare(contrasena, u.contrasena);
+    if (!ok) return res.status(401).json({ error: 'Credenciales inválidas' });
+
+    const token = jwt.sign(
+      { id: u.id_usuario, correo: u.correo, role: u.rol },
+      JWT_SECRET,
+      { expiresIn: '12h' }
+    );
+    res.json({
+      token,
+      usuario: {
+        id: u.id_usuario,
+        nombre: u.nombre,
+        apellido: u.apellido,
+        correo: u.correo,
+        role: u.rol,
+      },
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error interno' });
+  }
 });
 
-// auth: register
-app.post('/auth/register', async (req, res) => {
-    try {
-        const { username, password } = req.body;
-        if (!username || !password) return res.status(400).json({ error: 'username y password requeridos' });
-        if (password.length < 4) return res.status(400).json({ error: 'Password debe tener al menos 4 caracteres' });
-        
-        const db = await dbPromise;
-        const existing = await db.get('SELECT * FROM users WHERE username = ?', [username]);
-        if (existing) return res.status(400).json({ error: 'Usuario ya existe' });
-        
-        const password_hash = await bcrypt.hash(password, 10);
-        const result = await db.run('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)', [username, password_hash, 'user']);
-        
-        const token = jwt.sign({ id: result.lastID, username, role: 'user' }, JWT_SECRET, { expiresIn: '12h' });
-        res.json({ token, user: { id: result.lastID, username, role: 'user' } });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Error interno' });
-    }
+// =====================================================
+// CATÁLOGO PÚBLICO
+// =====================================================
+app.get('/estilos', async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      'SELECT id, nombre_estilo FROM estilo ORDER BY nombre_estilo'
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error obteniendo estilos' });
+  }
 });
 
-// Admin routes to manage products
-app.post('/productos', authenticateToken, adminOnly, async (req, res) => {
-    try {
-        const db = await dbPromise;
-        const { name, category, price, features, stock } = req.body;
-        const features_json = JSON.stringify(features || {});
-        const result = await db.run('INSERT INTO products (name, category, price, features_json, stock) VALUES (?, ?, ?, ?, ?)', [name, category, price, features_json, stock || 0]);
-        res.json({ id: result.lastID });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Error creando producto' });
-    }
+app.get('/categorias', async (req, res) => {
+  try {
+    const { estilo } = req.query;
+    const sql = estilo
+      ? 'SELECT * FROM categoria WHERE id_estilo = $1 ORDER BY nombre_categoria'
+      : 'SELECT * FROM categoria ORDER BY nombre_categoria';
+    const { rows } = await pool.query(sql, estilo ? [estilo] : []);
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error obteniendo categorías' });
+  }
 });
 
-app.put('/productos/:id', authenticateToken, adminOnly, async (req, res) => {
-    try {
-        const db = await dbPromise;
-        const { id } = req.params;
-        const { name, category, price, features, stock } = req.body;
-        await db.run('UPDATE products SET name = ?, category = ?, price = ?, features_json = ?, stock = ? WHERE id = ?', [name, category, price, JSON.stringify(features || {}), stock || 0, id]);
-        res.json({ ok: true });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Error actualizando producto' });
+// Query base: prendas + categoría + estilo + dueño + estado vendido
+const SELECT_ROPA_BASE = `
+  SELECT r.id_ropa, r.nombre, r.descripcion, r.precio, r.talla, r.color, r.marca,
+         r.material, r.estado, r.urlimagen,
+         c.id_categoria, c.nombre_categoria,
+         e.id AS id_estilo, e.nombre_estilo,
+         r.id_usuario AS id_vendedor,
+         u.nombre AS vendedor_nombre, u.apellido AS vendedor_apellido,
+         COALESCE(i.vendido, FALSE) AS vendido
+  FROM ropa r
+  JOIN categoria c ON c.id_categoria = r.id_categoria
+  JOIN estilo e    ON e.id           = c.id_estilo
+  JOIN usuario u   ON u.id_usuario   = r.id_usuario
+  LEFT JOIN inventario i ON i.id_ropa = r.id_ropa AND i.id_usuario = r.id_usuario
+`;
+
+app.get('/ropa', async (req, res) => {
+  try {
+    const filtros = ['COALESCE(i.vendido, FALSE) = FALSE'];
+    const params = [];
+    if (req.query.categoria) {
+      params.push(req.query.categoria);
+      filtros.push(`c.id_categoria = $${params.length}`);
     }
+    if (req.query.estilo) {
+      params.push(req.query.estilo);
+      filtros.push(`e.id = $${params.length}`);
+    }
+    if (req.query.talla) {
+      params.push(req.query.talla);
+      filtros.push(`r.talla = $${params.length}`);
+    }
+    const sql =
+      SELECT_ROPA_BASE + ' WHERE ' + filtros.join(' AND ') + ' ORDER BY r.id_ropa DESC';
+    const { rows } = await pool.query(sql, params);
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error obteniendo ropa' });
+  }
 });
 
-app.delete('/productos/:id', authenticateToken, adminOnly, async (req, res) => {
-    try {
-        const db = await dbPromise;
-        const { id } = req.params;
-        await db.run('DELETE FROM products WHERE id = ?', [id]);
-        res.json({ ok: true });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Error eliminando producto' });
-    }
+app.get('/ropa/mias', authenticateToken, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      SELECT_ROPA_BASE + ' WHERE r.id_usuario = $1 ORDER BY r.id_ropa DESC',
+      [req.user.id]
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error obteniendo mis prendas' });
+  }
 });
 
-app.patch('/productos/:id/stock', authenticateToken, adminOnly, async (req, res) => {
-    try {
-        const db = await dbPromise;
-        const { id } = req.params;
-        const { stock } = req.body;
-        await db.run('UPDATE products SET stock = ? WHERE id = ?', [stock, id]);
-        res.json({ ok: true });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Error actualizando stock' });
-    }
+app.get('/ropa/:id', async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      SELECT_ROPA_BASE + ' WHERE r.id_ropa = $1',
+      [req.params.id]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'No encontrada' });
+    res.json(rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error obteniendo prenda' });
+  }
 });
 
-// Endpoint para procesar compras
-app.post('/comprar', async (req, res) => {
-    try {
-        const db = await dbPromise;
-        const { items } = req.body;
+// =====================================================
+// PUBLICAR / EDITAR PRENDAS
+// =====================================================
+app.post('/ropa', authenticateToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const {
+      id_categoria, nombre, descripcion, precio, talla,
+      color, marca, material, estado, urlimagen,
+    } = req.body;
 
-        if (!items || items.length === 0) {
-            return res.status(400).json({ error: 'Carrito vacío' });
-        }
-
-        // Verificar stock disponible para cada producto
-        for (const item of items) {
-            const producto = await db.get('SELECT * FROM products WHERE id = ?', [item.id]);
-            
-            if (!producto) {
-                return res.status(404).json({ error: `Producto ${item.name} no encontrado` });
-            }
-
-            if (producto.stock < item.quantity) {
-                return res.status(400).json({ 
-                    error: `Stock insuficiente para ${producto.name}. Disponible: ${producto.stock}, solicitado: ${item.quantity}` 
-                });
-            }
-        }
-
-        // Si todo está bien, descontar del stock
-        for (const item of items) {
-            await db.run('UPDATE products SET stock = stock - ? WHERE id = ?', [item.quantity, item.id]);
-        }
-
-        res.json({ 
-            ok: true, 
-            message: 'Compra realizada con éxito',
-            items: items.length,
-            total: items.reduce((sum, item) => sum + (item.price * item.quantity), 0)
-        });
-
-    } catch (err) {
-        console.error('Error procesando compra:', err);
-        res.status(500).json({ error: 'Error del servidor al procesar compra' });
+    if (!id_categoria || !nombre || !precio || !talla || !color ||
+        !marca || !material || !estado || !urlimagen) {
+      return res.status(400).json({
+        error: 'Faltan campos obligatorios (incluye urlimagen)',
+      });
     }
+
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `INSERT INTO ropa
+         (id_usuario, id_categoria, nombre, descripcion, precio, talla,
+          color, marca, material, estado, urlimagen)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       RETURNING id_ropa`,
+      [
+        req.user.id, id_categoria, nombre, descripcion || '',
+        precio, talla, color, marca, material, estado, urlimagen,
+      ]
+    );
+    const idRopa = rows[0].id_ropa;
+    await client.query(
+      'INSERT INTO inventario (id_usuario, id_ropa, vendido) VALUES ($1, $2, FALSE)',
+      [req.user.id, idRopa]
+    );
+    await client.query('COMMIT');
+    res.json({ id_ropa: idRopa });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Error publicando prenda' });
+  } finally {
+    client.release();
+  }
+});
+
+app.put('/ropa/:id', authenticateToken, async (req, res) => {
+  try {
+    const { rows: dueno } = await pool.query(
+      'SELECT id_usuario FROM ropa WHERE id_ropa = $1',
+      [req.params.id]
+    );
+    if (dueno.length === 0) return res.status(404).json({ error: 'No encontrada' });
+    if (dueno[0].id_usuario !== req.user.id) {
+      return res.status(403).json({ error: 'No es tu prenda' });
+    }
+
+    const {
+      id_categoria, nombre, descripcion, precio, talla,
+      color, marca, material, estado, urlimagen,
+    } = req.body;
+
+    await pool.query(
+      `UPDATE ropa SET
+         id_categoria = $1, nombre = $2, descripcion = $3, precio = $4,
+         talla = $5, color = $6, marca = $7, material = $8,
+         estado = $9, urlimagen = $10
+       WHERE id_ropa = $11`,
+      [
+        id_categoria, nombre, descripcion || '', precio,
+        talla, color, marca, material, estado, urlimagen,
+        req.params.id,
+      ]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error actualizando' });
+  }
+});
+
+app.delete('/ropa/:id', authenticateToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { rows: dueno } = await client.query(
+      'SELECT id_usuario FROM ropa WHERE id_ropa = $1',
+      [req.params.id]
+    );
+    if (dueno.length === 0) return res.status(404).json({ error: 'No encontrada' });
+    if (dueno[0].id_usuario !== req.user.id) {
+      return res.status(403).json({ error: 'No es tu prenda' });
+    }
+
+    await client.query('BEGIN');
+    await client.query('DELETE FROM carrito    WHERE id_ropa = $1', [req.params.id]);
+    await client.query('DELETE FROM inventario WHERE id_ropa = $1', [req.params.id]);
+    await client.query('DELETE FROM ropa       WHERE id_ropa = $1', [req.params.id]);
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Error eliminando' });
+  } finally {
+    client.release();
+  }
+});
+
+// =====================================================
+// CARRITO
+// =====================================================
+// Devuelve el id_carrito del carrito ABIERTO del usuario (sin venta asociada),
+// o null si no tiene ninguno.
+async function getOpenCartId(idUsuario, client) {
+  const q = await client.query(
+    `SELECT MIN(c.id_carrito) AS id
+     FROM carrito c
+     WHERE c.id_usuario = $1
+       AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.id_carrito = c.id_carrito)`,
+    [idUsuario]
+  );
+  return q.rows[0].id;
+}
+
+app.get('/carrito', authenticateToken, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT r.id_ropa, r.nombre, r.precio, r.urlimagen, r.talla, r.color,
+              c.id_carrito
+       FROM carrito c
+       JOIN ropa r ON r.id_ropa = c.id_ropa
+       WHERE c.id_usuario = $1
+         AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.id_carrito = c.id_carrito)`,
+      [req.user.id]
+    );
+    const total = rows.reduce((s, x) => s + Number(x.precio), 0);
+    res.json({
+      items: rows,
+      total,
+      id_carrito: rows[0]?.id_carrito || null,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error obteniendo carrito' });
+  }
+});
+
+app.post('/carrito/items', authenticateToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { id_ropa } = req.body;
+    if (!id_ropa) return res.status(400).json({ error: 'id_ropa requerido' });
+
+    const { rows: v } = await client.query(
+      `SELECT r.id_ropa,
+              COALESCE(i.vendido, FALSE) AS vendido,
+              r.id_usuario AS id_vendedor
+       FROM ropa r
+       LEFT JOIN inventario i ON i.id_ropa = r.id_ropa
+       WHERE r.id_ropa = $1`,
+      [id_ropa]
+    );
+    if (v.length === 0) return res.status(404).json({ error: 'Prenda no existe' });
+    if (v[0].vendido) return res.status(400).json({ error: 'Ya vendida' });
+    if (v[0].id_vendedor === req.user.id) {
+      return res.status(400).json({ error: 'No puedes comprar tu propia prenda' });
+    }
+
+    const idCarrito = await getOpenCartId(req.user.id, client);
+    let result;
+    if (idCarrito) {
+      // Ya tiene carrito abierto: insertar con id_carrito explícito
+      result = await client.query(
+        `INSERT INTO carrito (id_carrito, id_usuario, id_ropa)
+         VALUES ($1, $2, $3)
+         ON CONFLICT DO NOTHING
+         RETURNING id_carrito`,
+        [idCarrito, req.user.id, id_ropa]
+      );
+    } else {
+      // Primer item: dejar que SERIAL genere el id_carrito
+      result = await client.query(
+        `INSERT INTO carrito (id_usuario, id_ropa)
+         VALUES ($1, $2)
+         RETURNING id_carrito`,
+        [req.user.id, id_ropa]
+      );
+    }
+    res.json({
+      ok: true,
+      id_carrito: result.rows[0]?.id_carrito || idCarrito,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error agregando al carrito' });
+  } finally {
+    client.release();
+  }
+});
+
+app.delete('/carrito/items/:id_ropa', authenticateToken, async (req, res) => {
+  try {
+    await pool.query(
+      `DELETE FROM carrito c
+       WHERE c.id_usuario = $1
+         AND c.id_ropa    = $2
+         AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.id_carrito = c.id_carrito)`,
+      [req.user.id, req.params.id_ropa]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error eliminando del carrito' });
+  }
+});
+
+app.post('/carrito/checkout', authenticateToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: items } = await client.query(
+      `SELECT c.id_carrito, c.id_ropa, r.precio, r.nombre,
+              COALESCE(i.vendido, FALSE) AS vendido
+       FROM carrito c
+       JOIN ropa r ON r.id_ropa = c.id_ropa
+       LEFT JOIN inventario i ON i.id_ropa = r.id_ropa
+       WHERE c.id_usuario = $1
+         AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.id_carrito = c.id_carrito)
+       FOR UPDATE`,
+      [req.user.id]
+    );
+    if (items.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Carrito vacío' });
+    }
+    for (const it of items) {
+      if (it.vendido) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: `${it.nombre} ya fue vendida` });
+      }
+    }
+    for (const it of items) {
+      await client.query(
+        'UPDATE inventario SET vendido = TRUE WHERE id_ropa = $1',
+        [it.id_ropa]
+      );
+    }
+    const idCarrito = items[0].id_carrito;
+    const total = items.reduce((s, x) => s + Number(x.precio), 0);
+    const { rows: vRows } = await client.query(
+      `INSERT INTO ventas (id_usuario, id_carrito, fecha, precio_total)
+       VALUES ($1, $2, CURRENT_DATE, $3)
+       RETURNING id_venta`,
+      [req.user.id, idCarrito, total]
+    );
+    await client.query('COMMIT');
+    res.json({
+      ok: true,
+      id_venta: vRows[0].id_venta,
+      total,
+      items: items.length,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Error en checkout' });
+  } finally {
+    client.release();
+  }
+});
+
+// =====================================================
+// HISTORIAL
+// =====================================================
+app.get('/ventas/mias', authenticateToken, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT v.id_venta, v.fecha, v.precio_total,
+              json_agg(json_build_object(
+                'id_ropa',   r.id_ropa,
+                'nombre',    r.nombre,
+                'precio',    r.precio,
+                'urlimagen', r.urlimagen
+              )) AS items
+       FROM ventas v
+       JOIN carrito c ON c.id_carrito = v.id_carrito
+       JOIN ropa    r ON r.id_ropa    = c.id_ropa
+       WHERE v.id_usuario = $1
+       GROUP BY v.id_venta, v.fecha, v.precio_total
+       ORDER BY v.fecha DESC`,
+      [req.user.id]
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error obteniendo historial' });
+  }
+});
+
+app.get('/ventas/vendidas', authenticateToken, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT v.id_venta, v.fecha, r.id_ropa, r.nombre, r.precio,
+              u.correo AS comprador_correo, u.nombre AS comprador_nombre
+       FROM ventas v
+       JOIN carrito c ON c.id_carrito = v.id_carrito
+       JOIN ropa    r ON r.id_ropa    = c.id_ropa
+       JOIN usuario u ON u.id_usuario = v.id_usuario
+       WHERE r.id_usuario = $1
+       ORDER BY v.fecha DESC`,
+      [req.user.id]
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error obteniendo ventas' });
+  }
 });
 
 app.listen(3000, () => {
-        console.log("Servidor backend en http://localhost:3000");
+  console.log('Backend en http://localhost:3000');
 });

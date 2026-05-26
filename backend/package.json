@@ -1,11 +1,12 @@
 {
   "name": "backend",
   "version": "1.0.0",
+  "description": "Backend de marketplace de ropa con PostgreSQL",
   "main": "index.js",
   "type": "commonjs",
   "scripts": {
     "start": "node index.js",
-    "seed": "node seed.js"
+    "dev": "node index.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

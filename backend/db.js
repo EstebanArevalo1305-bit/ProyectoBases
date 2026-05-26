@@ -6,7 +6,8 @@ const pool = new Pool({
     port: Number(process.env.PGPORT) || 5432,
     user: process.env.PGUSER || 'postgres',
     password: process.env.PGPASSWORD || 'postgres',
-    database: process.env.PGDATABASE || 'tienda',
+    //Nombre de la bd acá
+    database: process.env.PGDATABASE || 'Final',
     max: 10,
     idleTimeoutMillis: 30000,
 });
