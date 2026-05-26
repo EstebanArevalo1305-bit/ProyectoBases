@@ -1,4 +1,4 @@
-import { useState, useEffect, useImperativeHandle, forwardRef } from "react";
+import { useState, useImperativeHandle, forwardRef } from "react";
 
 const SearchSidebar = forwardRef(function SearchSidebar({ open, onClose, onSearch }, ref) {
     const [closing, setClosing] = useState(false);
@@ -8,27 +8,20 @@ const SearchSidebar = forwardRef(function SearchSidebar({ open, onClose, onSearc
     const [precioMax, setPrecioMax] = useState(300000);
     const [sortBy, setSortBy] = useState("");
 
-    const categorias = ["Camisetas", "Pantalones", "Camisas", "Chaquetas", "Sacos"];
-    const estilos = ["casual", "formal", "streetwear"];
-    const colores = ["blanco", "negro", "azul", "gris", "café", "beige", "celeste", "camel", "rojo"];
+    // Coinciden exactamente con nombre_categoria en la BD
+    const categorias = ["Camisetas", "Pantalones", "Camisas Formales", "Trajes"];
+    const colores = ["Blanco", "Negro", "Azul", "Gris", "Verde", "Blanco"];
 
-    // Cerrar con animación
     useImperativeHandle(ref, () => ({
         closeWithAnimation() {
             setClosing(true);
-            setTimeout(() => {
-                setClosing(false);
-                onClose && onClose();
-            }, 300);
+            setTimeout(() => { setClosing(false); onClose && onClose(); }, 300);
         },
     }));
 
     const handleCloseClick = () => {
         setClosing(true);
-        setTimeout(() => {
-            setClosing(false);
-            onClose && onClose();
-        }, 300);
+        setTimeout(() => { setClosing(false); onClose && onClose(); }, 300);
     };
 
     const toggleCategory = (cat) => {
@@ -44,15 +37,13 @@ const SearchSidebar = forwardRef(function SearchSidebar({ open, onClose, onSearc
     };
 
     const handleSearch = () => {
-        const criterios = {
+        onSearch && onSearch({
             nombre: searchTerm,
             categorias: selectedCategories,
             colores: selectedColors,
             precioMax,
             sortBy
-        };
-
-        onSearch && onSearch(criterios);
+        });
         handleCloseClick();
     };
 
@@ -66,28 +57,16 @@ const SearchSidebar = forwardRef(function SearchSidebar({ open, onClose, onSearc
 
     return (
         <>
-            {open && (
-                <div
-                    className="right-sidebar-overlay"
-                    onClick={handleCloseClick}
-                />
-            )}
+            {open && <div className="right-sidebar-overlay" onClick={handleCloseClick} />}
 
             <div className={`right-sidebar search-sidebar ${open ? "open" : ""} ${closing ? "closing" : ""}`} aria-hidden={!open}>
                 <div className="right-sidebar-inner">
                     <div className="right-sidebar-header">
                         <h2>Buscar Productos</h2>
-                        <button
-                            className="close-sidebar-btn"
-                            onClick={handleCloseClick}
-                            aria-label="cerrar búsqueda"
-                        >
-                            ✕
-                        </button>
+                        <button className="close-sidebar-btn" onClick={handleCloseClick} aria-label="cerrar búsqueda">✕</button>
                     </div>
 
                     <div className="right-sidebar-content">
-                        {/* Búsqueda por nombre */}
                         <div className="search-field">
                             <label htmlFor="search-input">Nombre del Producto</label>
                             <input
@@ -100,7 +79,6 @@ const SearchSidebar = forwardRef(function SearchSidebar({ open, onClose, onSearc
                             />
                         </div>
 
-                        {/* Categorías */}
                         <div className="filter-section">
                             <h3>Categorías</h3>
                             <div className="checkbox-group">
@@ -117,7 +95,6 @@ const SearchSidebar = forwardRef(function SearchSidebar({ open, onClose, onSearc
                             </div>
                         </div>
 
-                        {/* Colores */}
                         <div className="filter-section">
                             <h3>Colores</h3>
                             <div className="checkbox-group">
@@ -134,44 +111,28 @@ const SearchSidebar = forwardRef(function SearchSidebar({ open, onClose, onSearc
                             </div>
                         </div>
 
-                        {/* Ordenamiento */}
                         <div className="filter-section">
                             <h3>Ordenar por</h3>
                             <div className="checkbox-group">
-                                <label className="checkbox-label">
-                                    <input
-                                        type="radio"
-                                        name="sortBy"
-                                        value=""
-                                        checked={sortBy === ""}
-                                        onChange={() => setSortBy("")}
-                                    />
-                                    <span>Sin orden</span>
-                                </label>
-                                <label className="checkbox-label">
-                                    <input
-                                        type="radio"
-                                        name="sortBy"
-                                        value="price-asc"
-                                        checked={sortBy === "price-asc"}
-                                        onChange={() => setSortBy("price-asc")}
-                                    />
-                                    <span>Precio: Menor a Mayor</span>
-                                </label>
-                                <label className="checkbox-label">
-                                    <input
-                                        type="radio"
-                                        name="sortBy"
-                                        value="price-desc"
-                                        checked={sortBy === "price-desc"}
-                                        onChange={() => setSortBy("price-desc")}
-                                    />
-                                    <span>Precio: Mayor a Menor</span>
-                                </label>
+                                {[
+                                    { val: "",           label: "Sin orden" },
+                                    { val: "price-asc",  label: "Precio: Menor a Mayor" },
+                                    { val: "price-desc", label: "Precio: Mayor a Menor" },
+                                ].map(opt => (
+                                    <label key={opt.val} className="checkbox-label">
+                                        <input
+                                            type="radio"
+                                            name="sortBy"
+                                            value={opt.val}
+                                            checked={sortBy === opt.val}
+                                            onChange={() => setSortBy(opt.val)}
+                                        />
+                                        <span>{opt.label}</span>
+                                    </label>
+                                ))}
                             </div>
                         </div>
 
-                        {/* Rango de Precio */}
                         <div className="filter-section">
                             <h3>Precio máximo</h3>
                             <input
@@ -183,19 +144,13 @@ const SearchSidebar = forwardRef(function SearchSidebar({ open, onClose, onSearc
                                 onChange={(e) => setPrecioMax(Number(e.target.value))}
                                 className="price-slider"
                             />
-                            <div className="price-display">
-                                ${precioMax.toLocaleString('es-CO')}
-                            </div>
+                            <div className="price-display">${precioMax.toLocaleString('es-CO')}</div>
                         </div>
                     </div>
 
                     <div className="right-sidebar-actions">
-                        <button className="btn-reset" onClick={handleReset}>
-                            Limpiar
-                        </button>
-                        <button className="btn-search" onClick={handleSearch}>
-                            Buscar
-                        </button>
+                        <button className="btn-reset" onClick={handleReset}>Limpiar</button>
+                        <button className="btn-search" onClick={handleSearch}>Buscar</button>
                     </div>
                 </div>
             </div>

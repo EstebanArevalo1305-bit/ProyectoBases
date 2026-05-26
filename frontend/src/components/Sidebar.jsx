@@ -3,19 +3,17 @@ import React, { useState, useImperativeHandle, forwardRef } from "react";
 const Sidebar = forwardRef(function Sidebar({ open, onClose, onSelect }, ref) {
   const [closing, setClosing] = useState(false);
 
+  // Los ids deben coincidir exactamente con nombre_categoria en la BD
   const categories = [
-    { id: "all", label: "Todas" },
-    { id: "pantalones", label: "Pantalones" },
-    { id: "camisas", label: "Camisas" },
-    { id: "camisetas", label: "Camisetas" },
-    { id: "chaquetas", label: "Chaquetas" },
-    { id: "sacos", label: "Sacos" },
+    { id: "all",              label: "Todas" },
+    { id: "Camisetas",        label: "Camisetas" },
+    { id: "Pantalones",       label: "Pantalones" },
+    { id: "Camisas Formales", label: "Camisas" },
+    { id: "Trajes",           label: "Trajes" },
   ];
 
-  // expose a method to close with animation
   useImperativeHandle(ref, () => ({
     closeWithAnimation() {
-      // trigger CSS closing class, then call onClose after transition
       setClosing(true);
       setTimeout(() => {
         setClosing(false);
@@ -25,7 +23,6 @@ const Sidebar = forwardRef(function Sidebar({ open, onClose, onSelect }, ref) {
   }));
 
   function handleCloseClick() {
-    // when user clicks the X, run an animated close locally
     setClosing(true);
     setTimeout(() => {
       setClosing(false);
@@ -40,7 +37,9 @@ const Sidebar = forwardRef(function Sidebar({ open, onClose, onSelect }, ref) {
         <ul className="categories">
           {categories.map((c) => (
             <li key={c.id}>
-              <button className="cat-btn" onClick={() => onSelect(c.id)}>{c.label}</button>
+              <button className="cat-btn" onClick={() => onSelect(c.id)}>
+                {c.label}
+              </button>
             </li>
           ))}
         </ul>

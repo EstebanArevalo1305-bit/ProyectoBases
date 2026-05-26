@@ -2,17 +2,13 @@ import { useEffect, useState } from "react";
 
 function bubbleSort(arr, ascendente = true) {
     const n = arr.length;
-    
     for (let i = 0; i < n - 1; i++) {
         for (let j = 0; j < n - i - 1; j++) {
-            const debeIntercambiar = ascendente 
-                ? arr[j].price > arr[j + 1].price 
+            const debeIntercambiar = ascendente
+                ? arr[j].price > arr[j + 1].price
                 : arr[j].price < arr[j + 1].price;
-            
             if (debeIntercambiar) {
-                const temp = arr[j];
-                arr[j] = arr[j + 1];
-                arr[j + 1] = temp;
+                const temp = arr[j]; arr[j] = arr[j + 1]; arr[j + 1] = temp;
             }
         }
     }
@@ -28,30 +24,27 @@ export default function SearchResultsPage({ criterios, onProductClick, onClose }
                 const res = await fetch("http://localhost:3000/productos");
                 const todosProductos = await res.json();
 
-                // Filtrar según criterios
                 const filtrados = todosProductos.filter(p => {
-                    const coincideNombre = !criterios.nombre || 
-                        p.name.toLowerCase().includes(criterios.nombre.toLowerCase());
+                    const coincideNombre = !criterios.nombre ||
+                        p.nombre.toLowerCase().includes(criterios.nombre.toLowerCase());
 
-                    const coincideCategoria = criterios.categorias.length === 0 || 
-                        criterios.categorias.includes(p.category);
+                    // Compara contra nombre_categoria (con mayúsculas como viene de la BD)
+                    const coincideCategoria = criterios.categorias.length === 0 ||
+                        criterios.categorias.includes(p.nombre_categoria);
 
-                    const features = p.features_json ? JSON.parse(p.features_json) : {};
-                    const colorProducto = features.color || "";
+                    // Color viene directamente del campo r.color
                     const coincideColor = criterios.colores.length === 0 ||
-                        criterios.colores.some(c => colorProducto.toLowerCase().includes(c.toLowerCase()));
+                        criterios.colores.some(c =>
+                            (p.color || '').toLowerCase() === c.toLowerCase()
+                        );
 
-                    const coincidePrecio = p.price <= criterios.precioMax;
+                    const coincidePrecio = p.precio <= criterios.precioMax;
 
                     return coincideNombre && coincideCategoria && coincideColor && coincidePrecio;
                 });
 
-                // Aplicar ordenamiento con Bubble Sort si se especificó
-                if (criterios.sortBy === "price-asc") {
-                    bubbleSort(filtrados, true); // ascendente
-                } else if (criterios.sortBy === "price-desc") {
-                    bubbleSort(filtrados, false); // descendente
-                }
+                if (criterios.sortBy === "price-asc")  bubbleSort(filtrados, true);
+                if (criterios.sortBy === "price-desc") bubbleSort(filtrados, false);
 
                 setProductos(filtrados);
                 setCargando(false);
@@ -60,7 +53,6 @@ export default function SearchResultsPage({ criterios, onProductClick, onClose }
                 setCargando(false);
             }
         };
-
         buscarProductos();
     }, [criterios]);
 
@@ -80,7 +72,9 @@ export default function SearchResultsPage({ criterios, onProductClick, onClose }
             <div className="results-header">
                 <div style={{ width: '100px' }}></div>
                 <h1>Resultados de búsqueda</h1>
-                <p className="results-count">{productos.length} producto{productos.length !== 1 ? 's' : ''} encontrado{productos.length !== 1 ? 's' : ''}</p>
+                <p className="results-count">
+                    {productos.length} producto{productos.length !== 1 ? 's' : ''} encontrado{productos.length !== 1 ? 's' : ''}
+                </p>
             </div>
 
             {productos.length === 0 ? (
@@ -92,17 +86,17 @@ export default function SearchResultsPage({ criterios, onProductClick, onClose }
                 <div className="results-grid">
                     {productos.map((p) => (
                         <button
-                            key={p.id}
+                            key={p.id_ropa}
                             className="result-card"
-                            onClick={() => onProductClick(p.id)}
+                            onClick={() => onProductClick(p.id_ropa)}
                         >
                             <img
                                 src={p.image || "https://via.placeholder.com/200"}
-                                alt={p.name}
+                                alt={p.nombre}
                                 className="result-image"
                             />
-                            <h3>{p.name}</h3>
-                            <p className="result-price">${p.price.toLocaleString('es-CO')}</p>
+                            <h3>{p.nombre}</h3>
+                            <p className="result-price">${p.precio.toLocaleString('es-CO')}</p>
                         </button>
                     ))}
                 </div>
