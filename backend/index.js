@@ -24,10 +24,19 @@ app.post('/auth/registro', async (req, res) => {
     }
 
     const { rows: rolRows } = await pool.query(
-      "SELECT id_rol FROM rol WHERE nombre = 'Vendedor'"
+      "SELECT id_rol FROM rol WHERE nombre = 'Vendedor' LIMIT 1"
     );
-    const idRol = rolRows[0]?.id_rol;
-    if (!idRol) return res.status(500).json({ error: "Rol 'Vendedor' no existe en BD" });
+
+    let idRol = rolRows[0]?.id_rol;
+    if (!idRol) {
+      const { rows: createdRole } = await pool.query(
+        `INSERT INTO rol (nombre, descripcion)
+         VALUES ($1, $2)
+         RETURNING id_rol`,
+        ['Vendedor', 'Usuario que sube y compra prendas']
+      );
+      idRol = createdRole[0].id_rol;
+    }
 
     const hash = await bcrypt.hash(contrasena, 10);
     const { rows } = await pool.query(
@@ -35,6 +44,7 @@ app.post('/auth/registro', async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id_usuario`,
       [idRol, nombre, apellido, correo, hash, telefono, direccion]
     );
+
     const id = rows[0].id_usuario;
     const token = jwt.sign({ id, correo, role: 'Vendedor' }, JWT_SECRET, { expiresIn: '12h' });
     res.json({ token, usuario: { id, nombre, apellido, correo, role: 'Vendedor' } });
@@ -196,7 +206,7 @@ app.post('/ropa', authenticateToken, async (req, res) => {
       color, marca, material, estado, urlimagen,
     } = req.body;
 
-    if (!id_categoria || !nombre || !precio || !talla || !color ||
+    if (!id_categoria || !nombre || precio === undefined || !talla || !color ||
         !marca || !material || !estado || !urlimagen) {
       return res.status(400).json({
         error: 'Faltan campos obligatorios (incluye urlimagen)',
@@ -247,6 +257,11 @@ app.put('/ropa/:id', authenticateToken, async (req, res) => {
       color, marca, material, estado, urlimagen,
     } = req.body;
 
+    if (!id_categoria || !nombre || precio === undefined || !talla || !color ||
+        !marca || !material || !estado || !urlimagen) {
+      return res.status(400).json({ error: 'Faltan campos obligatorios' });
+    }
+
     await pool.query(
       `UPDATE ropa SET
          id_categoria = $1, nombre = $2, descripcion = $3, precio = $4,
@@ -296,35 +311,51 @@ app.delete('/ropa/:id', authenticateToken, async (req, res) => {
 // =====================================================
 // CARRITO
 // =====================================================
-// Devuelve el id_carrito del carrito ABIERTO del usuario (sin venta asociada),
-// o null si no tiene ninguno.
-async function getOpenCartId(idUsuario, client) {
+// En el esquema actual, la tabla carrito NO tiene id_usuario.
+// Por eso trabajamos con el carrito abierto identificado por id_carrito.
+async function getOpenCartId(client, preferredCartId = null) {
+  if (preferredCartId) {
+    const { rows } = await client.query(
+      `SELECT 1
+       FROM carrito c
+       WHERE c.id_carrito = $1
+         AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.id_carrito = c.id_carrito)
+       LIMIT 1`,
+      [preferredCartId]
+    );
+    if (rows.length > 0) return preferredCartId;
+  }
+
   const q = await client.query(
     `SELECT MIN(c.id_carrito) AS id
      FROM carrito c
-     WHERE c.id_usuario = $1
-       AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.id_carrito = c.id_carrito)`,
-    [idUsuario]
+     WHERE NOT EXISTS (SELECT 1 FROM ventas v WHERE v.id_carrito = c.id_carrito)`
   );
   return q.rows[0].id;
 }
 
 app.get('/carrito', authenticateToken, async (req, res) => {
   try {
+    const idCarrito = req.query.id_carrito || null;
+    const cartId = await getOpenCartId(pool, idCarrito);
+
+    if (!cartId) {
+      return res.json({ items: [], total: 0, id_carrito: null });
+    }
+
     const { rows } = await pool.query(
       `SELECT r.id_ropa, r.nombre, r.precio, r.urlimagen, r.talla, r.color,
               c.id_carrito
        FROM carrito c
        JOIN ropa r ON r.id_ropa = c.id_ropa
-       WHERE c.id_usuario = $1
-         AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.id_carrito = c.id_carrito)`,
-      [req.user.id]
+       WHERE c.id_carrito = $1`,
+      [cartId]
     );
     const total = rows.reduce((s, x) => s + Number(x.precio), 0);
     res.json({
       items: rows,
       total,
-      id_carrito: rows[0]?.id_carrito || null,
+      id_carrito: rows[0]?.id_carrito || cartId,
     });
   } catch (err) {
     console.error(err);
@@ -335,7 +366,7 @@ app.get('/carrito', authenticateToken, async (req, res) => {
 app.post('/carrito/items', authenticateToken, async (req, res) => {
   const client = await pool.connect();
   try {
-    const { id_ropa } = req.body;
+    const { id_ropa, id_carrito = null } = req.body;
     if (!id_ropa) return res.status(400).json({ error: 'id_ropa requerido' });
 
     const { rows: v } = await client.query(
@@ -353,29 +384,32 @@ app.post('/carrito/items', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'No puedes comprar tu propia prenda' });
     }
 
-    const idCarrito = await getOpenCartId(req.user.id, client);
+    let cartId = await getOpenCartId(client, id_carrito);
+
     let result;
-    if (idCarrito) {
-      // Ya tiene carrito abierto: insertar con id_carrito explícito
+    if (cartId) {
+      // Si ya existe un carrito abierto, agregamos el item ahí.
       result = await client.query(
-        `INSERT INTO carrito (id_carrito, id_usuario, id_ropa)
-         VALUES ($1, $2, $3)
+        `INSERT INTO carrito (id_carrito, id_ropa)
+         VALUES ($1, $2)
          ON CONFLICT DO NOTHING
          RETURNING id_carrito`,
-        [idCarrito, req.user.id, id_ropa]
+        [cartId, id_ropa]
       );
     } else {
-      // Primer item: dejar que SERIAL genere el id_carrito
+      // Primer item: dejamos que SERIAL genere el id_carrito.
       result = await client.query(
-        `INSERT INTO carrito (id_usuario, id_ropa)
-         VALUES ($1, $2)
+        `INSERT INTO carrito (id_ropa)
+         VALUES ($1)
          RETURNING id_carrito`,
-        [req.user.id, id_ropa]
+        [id_ropa]
       );
+      cartId = result.rows[0]?.id_carrito || null;
     }
+
     res.json({
       ok: true,
-      id_carrito: result.rows[0]?.id_carrito || idCarrito,
+      id_carrito: result.rows[0]?.id_carrito || cartId,
     });
   } catch (err) {
     console.error(err);
@@ -386,24 +420,41 @@ app.post('/carrito/items', authenticateToken, async (req, res) => {
 });
 
 app.delete('/carrito/items/:id_ropa', authenticateToken, async (req, res) => {
+  const client = await pool.connect();
   try {
-    await pool.query(
+    const { id_carrito = null } = req.query;
+    const cartId = await getOpenCartId(client, id_carrito);
+
+    if (!cartId) {
+      return res.status(404).json({ error: 'No hay carrito abierto' });
+    }
+
+    await client.query(
       `DELETE FROM carrito c
-       WHERE c.id_usuario = $1
-         AND c.id_ropa    = $2
+       WHERE c.id_carrito = $1
+         AND c.id_ropa = $2
          AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.id_carrito = c.id_carrito)`,
-      [req.user.id, req.params.id_ropa]
+      [cartId, req.params.id_ropa]
     );
     res.json({ ok: true });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Error eliminando del carrito' });
+  } finally {
+    client.release();
   }
 });
 
 app.post('/carrito/checkout', authenticateToken, async (req, res) => {
   const client = await pool.connect();
   try {
+    const { id_carrito = null } = req.body;
+    const cartId = await getOpenCartId(client, id_carrito);
+
+    if (!cartId) {
+      return res.status(400).json({ error: 'No hay carrito abierto' });
+    }
+
     await client.query('BEGIN');
     const { rows: items } = await client.query(
       `SELECT c.id_carrito, c.id_ropa, r.precio, r.nombre,
@@ -411,35 +462,38 @@ app.post('/carrito/checkout', authenticateToken, async (req, res) => {
        FROM carrito c
        JOIN ropa r ON r.id_ropa = c.id_ropa
        LEFT JOIN inventario i ON i.id_ropa = r.id_ropa
-       WHERE c.id_usuario = $1
-         AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.id_carrito = c.id_carrito)
+       WHERE c.id_carrito = $1
        FOR UPDATE`,
-      [req.user.id]
+      [cartId]
     );
+
     if (items.length === 0) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Carrito vacío' });
     }
+
     for (const it of items) {
       if (it.vendido) {
         await client.query('ROLLBACK');
         return res.status(400).json({ error: `${it.nombre} ya fue vendida` });
       }
     }
+
     for (const it of items) {
       await client.query(
         'UPDATE inventario SET vendido = TRUE WHERE id_ropa = $1',
         [it.id_ropa]
       );
     }
-    const idCarrito = items[0].id_carrito;
+
     const total = items.reduce((s, x) => s + Number(x.precio), 0);
     const { rows: vRows } = await client.query(
       `INSERT INTO ventas (id_usuario, id_carrito, fecha, precio_total)
        VALUES ($1, $2, CURRENT_DATE, $3)
        RETURNING id_venta`,
-      [req.user.id, idCarrito, total]
+      [req.user.id, cartId, total]
     );
+
     await client.query('COMMIT');
     res.json({
       ok: true,
