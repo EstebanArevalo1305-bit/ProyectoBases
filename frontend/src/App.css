@@ -1566,3 +1566,578 @@
   margin: 0;
 }
 
+/* =============================================
+   ESTILOS ADICIONALES — Roles y Panel Admin
+   ============================================= */
+
+/* Tabs del panel admin */
+.admin-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 16px 32px 0;
+  border-bottom: 2px solid rgba(176, 106, 54, 0.15);
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.admin-tab {
+  padding: 10px 20px;
+  border: none;
+  background: transparent;
+  color: #b06a36;
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 500;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition: all 0.2s;
+  border-radius: 6px 6px 0 0;
+}
+
+.admin-tab:hover {
+  background: rgba(176, 106, 54, 0.08);
+}
+
+.admin-tab.active {
+  border-bottom-color: #b06a36;
+  background: rgba(176, 106, 54, 0.1);
+  font-weight: 600;
+}
+
+/* Toolbar de búsqueda en tablas admin */
+.admin-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.admin-search-input {
+  flex: 1;
+  max-width: 400px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(176, 106, 54, 0.3);
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 0.95rem;
+  color: #213547;
+  font-family: inherit;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.admin-search-input:focus {
+  outline: none;
+  border-color: #b06a36;
+  box-shadow: 0 0 0 2px rgba(176, 106, 54, 0.2);
+}
+
+/* Badges de estado */
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.badge-green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.badge-red {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+/* Badge "tú" en tabla de usuarios */
+.badge-tu {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  background: #b06a36;
+  color: #fff;
+}
+
+/* Select de rol en tabla */
+.admin-rol-select {
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(176, 106, 54, 0.3);
+  background: white;
+  color: #b06a36;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-family: inherit;
+  transition: border-color 0.2s;
+}
+
+.admin-rol-select:focus {
+  outline: none;
+  border-color: #b06a36;
+}
+
+.admin-rol-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Estadísticas */
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+  padding: 8px 0;
+}
+
+.admin-stat-card {
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.07);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.admin-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.admin-stat-icon {
+  font-size: 2.4rem;
+  margin-bottom: 12px;
+}
+
+.admin-stat-valor {
+  font-size: 2rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.admin-stat-label {
+  font-size: 0.9rem;
+  color: #666;
+  font-weight: 500;
+}
+
+/* Loading */
+.admin-loading {
+  text-align: center;
+  padding: 40px;
+  color: #b06a36;
+  font-size: 1rem;
+}
+
+/* Botón pequeño danger */
+.btn.small {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+.btn.danger,
+.btn.small.danger {
+  background: #dc2626;
+}
+
+.btn.danger:hover,
+.btn.small.danger:hover {
+  background: #b91c1c;
+}
+
+.btn.small.danger:disabled {
+  background: #dc2626;
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* btn-link */
+.btn-link {
+  background: none;
+  border: none;
+  color: #b06a36;
+  cursor: pointer;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  font-family: inherit;
+  padding: 0;
+}
+
+.btn-link:hover {
+  color: #9a5a2e;
+}
+/* =============================================
+   PUBLICAR PRENDA - Modal Styles
+   ============================================= */
+
+.publicar-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.publicar-modal {
+  background: #faf4c4;
+  border-radius: 16px;
+  max-width: 600px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+
+.publicar-success {
+  padding: 60px 40px;
+  text-align: center;
+}
+
+.publicar-success .success-icon {
+  margin-bottom: 24px;
+}
+
+.publicar-success h2 {
+  font-size: 1.5rem;
+  color: #b06a36;
+  margin-bottom: 8px;
+}
+
+.publicar-success p {
+  color: #666;
+}
+
+.publicar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 2px solid rgba(176, 106, 54, 0.15);
+  position: sticky;
+  top: 0;
+  background: #faf4c4;
+  border-radius: 16px 16px 0 0;
+  z-index: 10;
+}
+
+.publicar-header h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #b06a36;
+  margin: 0;
+}
+
+.publicar-error {
+  margin: 16px 24px 0;
+  padding: 12px 16px;
+  background: rgba(176, 0, 32, 0.1);
+  border: 1px solid rgba(176, 0, 32, 0.3);
+  border-radius: 8px;
+  color: #b00020;
+  font-size: 0.875rem;
+}
+
+.publicar-form {
+  padding: 24px;
+}
+
+.publicar-section {
+  margin-bottom: 24px;
+}
+
+.publicar-section-title {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #b06a36;
+  margin-bottom: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.publicar-field {
+  margin-bottom: 16px;
+}
+
+.publicar-field label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #555;
+  margin-bottom: 6px;
+}
+
+.publicar-field input,
+.publicar-field select,
+.publicar-field textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid rgba(176, 106, 54, 0.3);
+  border-radius: 8px;
+  font-size: 0.95rem;
+  transition: all 0.2s;
+  background: #fff;
+  box-sizing: border-box;
+  font-family: inherit;
+  color: #213547;
+}
+
+.publicar-field input:focus,
+.publicar-field select:focus,
+.publicar-field textarea:focus {
+  outline: none;
+  border-color: #b06a36;
+  box-shadow: 0 0 0 3px rgba(176, 106, 54, 0.1);
+}
+
+.publicar-field textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.publicar-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+/* Image Upload */
+.publicar-image-upload {
+  border: 2px dashed rgba(176, 106, 54, 0.4);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.2s;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.publicar-image-upload:hover {
+  border-color: #b06a36;
+}
+
+.publicar-upload-label {
+  display: block;
+  cursor: pointer;
+}
+
+.publicar-upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  color: #b06a36;
+}
+
+.publicar-upload-placeholder svg {
+  margin-bottom: 12px;
+  opacity: 0.6;
+}
+
+.publicar-upload-placeholder span {
+  font-size: 0.95rem;
+}
+
+.publicar-upload-hint {
+  font-size: 0.8rem !important;
+  color: #888;
+  margin-top: 4px;
+}
+
+.publicar-image-preview {
+  position: relative;
+  aspect-ratio: 4/3;
+}
+
+.publicar-image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.publicar-remove-image {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(0, 0, 0, 0.7);
+  border: none;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #fff;
+  transition: all 0.2s;
+}
+
+.publicar-remove-image:hover {
+  background: rgba(0, 0, 0, 0.9);
+}
+
+/* Talla Selector */
+.publicar-tallas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.publicar-talla-btn {
+  padding: 10px 16px;
+  border: 1px solid rgba(176, 106, 54, 0.3);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: #b06a36;
+}
+
+.publicar-talla-btn:hover {
+  border-color: #b06a36;
+  background: rgba(176, 106, 54, 0.05);
+}
+
+.publicar-talla-btn.selected {
+  background: #b06a36;
+  color: #fff;
+  border-color: #b06a36;
+}
+
+/* Color Selector */
+.publicar-colores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.publicar-color-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid rgba(176, 106, 54, 0.2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.publicar-color-btn:hover {
+  transform: scale(1.1);
+}
+
+.publicar-color-btn.selected {
+  border-color: #b06a36;
+  box-shadow: 0 0 0 2px #faf4c4, 0 0 0 4px #b06a36;
+}
+
+.publicar-color-selected {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: #888;
+}
+
+/* Actions */
+.publicar-actions {
+  display: flex;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 2px solid rgba(176, 106, 54, 0.15);
+  margin-top: 8px;
+}
+
+.publicar-btn-cancel,
+.publicar-btn-submit {
+  flex: 1;
+  padding: 14px 24px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: inherit;
+}
+
+.publicar-btn-cancel {
+  background: rgba(176, 106, 54, 0.1);
+  border: 1px solid rgba(176, 106, 54, 0.3);
+  color: #b06a36;
+}
+
+.publicar-btn-cancel:hover {
+  background: rgba(176, 106, 54, 0.2);
+}
+
+.publicar-btn-submit {
+  background: #b06a36;
+  border: none;
+  color: #fff;
+}
+
+.publicar-btn-submit:hover:not(:disabled) {
+  background: #9d5a2a;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(176, 106, 54, 0.3);
+}
+
+.publicar-btn-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.publicar-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: publicar-spin 0.8s linear infinite;
+}
+
+@keyframes publicar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .publicar-modal-overlay {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .publicar-modal {
+    max-height: 95vh;
+    border-radius: 24px 24px 0 0;
+  }
+
+  .publicar-row {
+    grid-template-columns: 1fr;
+  }
+}
+/* Boton Publicar Prenda en sidebar */
+.user-option-btn.publicar-btn {
+    background: #b06a36;
+    color: #fff;
+    border: none;
+}
+
+.user-option-btn.publicar-btn:hover {
+    background: #9d5a2a;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(176, 106, 54, 0.3);
+}
