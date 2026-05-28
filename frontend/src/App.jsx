@@ -9,7 +9,6 @@ import RecommendedProducts from "./components/RecommendedProducts";
 import ProductDetail from "./components/ProductDetail";
 import AdminPanel from "./components/AdminPanel";
 import "./App.css";
-import "./CartStyles.css";
 
 export default function App() {
   const [adminOpen, setAdminOpen] = useState(false);
